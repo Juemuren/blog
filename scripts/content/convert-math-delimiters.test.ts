@@ -53,6 +53,15 @@ Deno.test("replaces display math delimiters inside a blockquote", () => {
   assert.equal(convertMathDelimiters(source), expected);
 });
 
+Deno.test("replaces single-line display math with either delimiter width", () => {
+  const math = String.raw` \Gamma\vdash a:A `;
+  for (const slash of ["\\", "\\\\"]) {
+    const source = `前文\n${slash}[${math}${slash}]\n后文`;
+    const target = `前文\n$$${math}$$\n后文`;
+    assert.equal(convertMathDelimiters(source), target);
+  }
+});
+
 Deno.test("replaces display math delimiters inside a list item", () => {
   const source = String.raw`
 - item

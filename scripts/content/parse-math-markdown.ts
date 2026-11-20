@@ -166,12 +166,33 @@ const textMath: Construct = {
         effects.consume(code);
         return afterOpen;
       }
-      if (!isLineEnd(code)) return nok(code);
+      if (!isLineEnd(code)) return singleLineContent(code);
       if (interrupt) {
         effects.exit("textMath");
         return ok(code);
       }
       return lineEnd(code);
+    }
+    function singleLineContent(code: number | null): State | undefined {
+      if (isLineEnd(code)) return nok(code);
+      if (code === codes.backslash) {
+        return effects.attempt(
+          { tokenize: closingDelimiter, partial: true },
+          done,
+          skipSlash,
+        )(code);
+      }
+      effects.consume(code);
+      return singleLineContent;
+    }
+    function skipSlash(code: number | null) {
+      effects.consume(code);
+      return afterSkippedSlash;
+    }
+    function afterSkippedSlash(code: number | null): State | undefined {
+      if (code !== codes.backslash) return singleLineContent(code);
+      effects.consume(code);
+      return singleLineContent;
     }
     function lineEnd(code: number | null): State | undefined {
       if (code === codes.eof) return nok(code);
@@ -200,6 +221,7 @@ const textMath: Construct = {
       closeOk: typeof ok,
       closeNok: typeof nok,
     ) {
+      const delimiter = closingDelimiter(closeEffects, closeOk, closeNok);
       return indentation;
       function indentation(code: number | null): State | undefined {
         if (isSpaceOrTab(code) && currentColumn() < openingColumn) {
@@ -207,8 +229,15 @@ const textMath: Construct = {
           return indentation;
         }
         if (currentColumn() !== openingColumn) return closeNok(code);
-        return slash(code);
+        return delimiter(code);
       }
+    }
+    function closingDelimiter(
+      closeEffects: typeof effects,
+      closeOk: typeof ok,
+      closeNok: typeof nok,
+    ) {
+      return slash;
       function slash(code: number | null) {
         if (code !== codes.backslash) return closeNok(code);
         closeEffects.consume(code);
