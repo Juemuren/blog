@@ -52,17 +52,16 @@ declare module "micromark-util-types" {
   }
 }
 
-const delimiterLength = 2;
-
 function setDelimiterRanges(
   node: PositionedMath,
   openingStart: number | undefined,
-  closingStart: number | undefined,
+  closingEnd: number | undefined,
+  delimiterLength: number,
 ): void {
-  if (openingStart === undefined || closingStart === undefined) return;
+  if (openingStart === undefined || closingEnd === undefined) return;
   node.delimiters = {
     opening: { start: openingStart, end: openingStart + delimiterLength },
-    closing: { start: closingStart, end: closingStart + delimiterLength },
+    closing: { start: closingEnd - delimiterLength, end: closingEnd },
   };
 }
 
@@ -81,10 +80,17 @@ const isSpaceOrTab = (code: number | null): boolean =>
 const textInlineMath: Construct = {
   name: "textInlineMath",
   tokenize(effects, ok, nok) {
+    let doubleSlash = false;
     return start;
 
     function start(code: number | null) {
       effects.enter("textInlineMath");
+      effects.consume(code);
+      return afterOpeningSlash;
+    }
+    function afterOpeningSlash(code: number | null) {
+      if (code !== codes.backslash) return openingParenthesis(code);
+      doubleSlash = true;
       effects.consume(code);
       return openingParenthesis;
     }
@@ -110,14 +116,17 @@ const textInlineMath: Construct = {
     }
     function afterSlash(code: number | null): State | undefined {
       if (code === codes.eof) return nok(code);
+      if (code === codes.backslash) {
+        effects.consume(code);
+        return doubleSlash ? closingParenthesis : body;
+      }
+      return doubleSlash ? body(code) : closingParenthesis(code);
+    }
+    function closingParenthesis(code: number | null): State | undefined {
       if (code === codes.rightParenthesis) {
         effects.consume(code);
         effects.exit("textInlineMath");
         return ok;
-      }
-      if (code === codes.backslash) {
-        effects.consume(code);
-        return body;
       }
       return body(code);
     }
@@ -133,10 +142,17 @@ const textMath: Construct = {
     const interrupt = this.interrupt;
     const openingColumn = this.now().column;
     const currentColumn = () => this.now().column;
+    let doubleSlash = false;
     return start;
 
     function start(code: number | null) {
       effects.enter("textMath");
+      effects.consume(code);
+      return afterOpeningSlash;
+    }
+    function afterOpeningSlash(code: number | null) {
+      if (code !== codes.backslash) return openingBracket(code);
+      doubleSlash = true;
       effects.consume(code);
       return openingBracket;
     }
@@ -196,6 +212,11 @@ const textMath: Construct = {
       function slash(code: number | null) {
         if (code !== codes.backslash) return closeNok(code);
         closeEffects.consume(code);
+        return doubleSlash ? secondSlash : bracket;
+      }
+      function secondSlash(code: number | null) {
+        if (code !== codes.backslash) return closeNok(code);
+        closeEffects.consume(code);
         return bracket;
       }
       function bracket(code: number | null) {
@@ -246,28 +267,28 @@ const fromMarkdownExtension: FromMarkdownExtension = {
     textInlineMath(token) {
       const node = this.stack.at(-1) as TextInlineMathNode;
       const raw = this.sliceSerialize(token);
+      const delimiterLength = raw[1] === "\\" ? 3 : 2;
       node.value = raw.slice(delimiterLength, -delimiterLength);
       setDelimiterRanges(
         node,
         token.start.offset,
-        token.end.offset === undefined
-          ? undefined
-          : token.end.offset - delimiterLength,
+        token.end.offset,
+        delimiterLength,
       );
       this.exit(token);
     },
     textMath(token) {
       const node = this.stack.at(-1) as TextMathNode;
       const raw = this.sliceSerialize(token);
+      const delimiterLength = raw[1] === "\\" ? 3 : 2;
       node.value = raw.slice(delimiterLength, -delimiterLength)
         .replace(/^[ \t]*(?:\r\n|\r|\n)/, "")
         .replace(/(?:\r\n|\r|\n)[ \t]*$/, "");
       setDelimiterRanges(
         node,
         token.start.offset,
-        token.end.offset === undefined
-          ? undefined
-          : token.end.offset - delimiterLength,
+        token.end.offset,
+        delimiterLength,
       );
       this.exit(token);
     },

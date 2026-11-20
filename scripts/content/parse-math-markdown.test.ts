@@ -94,3 +94,48 @@ unclosed
     ],
   );
 });
+
+Deno.test("parses double-backslash math and records both delimiter ranges", () => {
+  const cases = [
+    {
+      type: "textInlineMath",
+      before: "before ",
+      opening: String.raw`\\(`,
+      value: String.raw`x\) + y`,
+      closing: String.raw`\\)`,
+      after: " after",
+    },
+    {
+      type: "textMath",
+      before: "before\n\n",
+      opening: String.raw`\\[`,
+      value: String.raw`
+      x
+      \]
+      y
+      `,
+      closing: String.raw`\\]`,
+      after: "\n\nafter",
+    },
+  ];
+
+  for (const { type, before, opening, value, closing, after } of cases) {
+    const body = type === "textMath" ? `\n${value}\n` : value;
+    const start = before.length;
+    const openingEnd = start + opening.length;
+    const closingStart = openingEnd + body.length;
+    const end = closingStart + closing.length;
+    assert.deepEqual(mathSnapshots(before + opening + body + closing + after), [
+      {
+        type,
+        value,
+        start,
+        end,
+        delimiters: {
+          opening: { start, end: openingEnd },
+          closing: { start: closingStart, end },
+        },
+      },
+    ]);
+  }
+});
