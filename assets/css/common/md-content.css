@@ -31,6 +31,10 @@
   font-size: 12px;
 }
 
+.md-content.hard-wraps p {
+  white-space: pre-line;
+}
+
 .md-content a:not(.anchor) {
   text-underline-offset: 0.3rem;
   text-decoration: underline;
