@@ -9,11 +9,12 @@ gum style \
 category=$(
   gum choose \
     --header "类别" \
-    "艺术" \
+    "文艺" \
     "计算机" \
     "数学" \
     "小说" \
-    "哲学"
+    "哲学" \
+    "诗歌"
 )
 title=$(
   gum input \
@@ -35,11 +36,12 @@ summary=$(
 
 kind_from_category() {
   case "$1" in
-    艺术)   echo "art"  ;;
+    文艺)   echo "art"  ;;
     计算机) echo "cs"   ;;
     数学)   echo "math" ;;
     小说)   echo "nov"  ;;
     哲学)   echo "phil" ;;
+    诗歌)   echo "poem" ;;
   esac
 }
 
